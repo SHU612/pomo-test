@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ポモドーロタイマー</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1a1a2e;
+      transition: background 0.8s ease;
+    }
+
+    body.break-mode {
+      background: #0f3460;
+    }
+
+    .container {
+      text-align: center;
+      padding: 40px;
+    }
+
+    .mode-label {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #a0a0c0;
+      margin-bottom: 12px;
+      transition: color 0.5s;
+    }
+
+    body.break-mode .mode-label {
+      color: #7ec8e3;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      padding: 50px 60px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .title {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 1rem;
+      color: #7070a0;
+      margin-bottom: 40px;
+    }
+
+    /* Circular progress */
+    .timer-ring-wrapper {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      margin: 0 auto 36px;
+    }
+
+    .timer-ring {
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.08);
+      stroke-width: 10;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: #e94560;
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.5s;
+    }
+
+    body.break-mode .ring-progress {
+      stroke: #00b4d8;
+    }
+
+    .timer-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .time-text {
+      font-size: 3.6rem;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+
+    .session-text {
+      font-size: 0.85rem;
+      color: #7070a0;
+      margin-top: 6px;
+    }
+
+    /* Buttons */
+    .controls {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+
+    .btn {
+      padding: 14px 36px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, background 0.3s;
+      outline: none;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-start {
+      background: #e94560;
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(233, 69, 96, 0.45);
+    }
+
+    .btn-start:hover {
+      box-shadow: 0 6px 28px rgba(233, 69, 96, 0.65);
+    }
+
+    body.break-mode .btn-start {
+      background: #00b4d8;
+      box-shadow: 0 4px 20px rgba(0, 180, 216, 0.45);
+    }
+
+    body.break-mode .btn-start:hover {
+      box-shadow: 0 6px 28px rgba(0, 180, 216, 0.65);
+    }
+
+    .btn-pause {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ccc;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-pause:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-reset {
+      background: transparent;
+      color: #666;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.9rem;
+      padding: 10px 24px;
+    }
+
+    .btn-reset:hover {
+      color: #aaa;
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Session counter */
+    .session-counter {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 16px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.15);
+      transition: background 0.4s;
+    }
+
+    .dot.done {
+      background: #e94560;
+    }
+
+    /* Status message */
+    .status-msg {
+      font-size: 0.9rem;
+      color: #7070a0;
+      margin-top: 20px;
+      min-height: 1.4em;
+      transition: color 0.5s;
+    }
+
+    body.break-mode .status-msg {
+      color: #7ec8e3;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <p class="mode-label" id="modeLabel">作業セッション</p>
+    <div class="card">
+      <h1 class="title">ポモドーロタイマー</h1>
+      <p class="subtitle">集中 25分 / 休憩 5分</p>
+
+      <div class="timer-ring-wrapper">
+        <svg class="timer-ring" width="240" height="240" viewBox="0 0 240 240">
+          <circle class="ring-bg" cx="120" cy="120" r="108" />
+          <circle class="ring-progress" id="ringProgress"
+            cx="120" cy="120" r="108"
+            stroke-dasharray="678.6"
+            stroke-dashoffset="0" />
+        </svg>
+        <div class="timer-display">
+          <div class="time-text" id="timeDisplay">25:00</div>
+          <div class="session-text" id="sessionLabel">第1セッション</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-start" id="btnStart">スタート</button>
+        <button class="btn btn-pause" id="btnPause" disabled>一時停止</button>
+      </div>
+      <button class="btn btn-reset" id="btnReset">リセット</button>
+
+      <div class="session-counter" id="sessionDots">
+        <div class="dot" id="dot0"></div>
+        <div class="dot" id="dot1"></div>
+        <div class="dot" id="dot2"></div>
+        <div class="dot" id="dot3"></div>
+      </div>
+
+      <p class="status-msg" id="statusMsg">スタートを押して集中しましょう</p>
+    </div>
+  </div>
+
+  <script>
+    const WORK_SECONDS  = 25 * 60;
+    const BREAK_SECONDS = 5  * 60;
+    const CIRCUMFERENCE = 2 * Math.PI * 108; // ≈ 678.6
+
+    const ringProgress  = document.getElementById('ringProgress');
+    const timeDisplay   = document.getElementById('timeDisplay');
+    const sessionLabel  = document.getElementById('sessionLabel');
+    const modeLabel     = document.getElementById('modeLabel');
+    const btnStart      = document.getElementById('btnStart');
+    const btnPause      = document.getElementById('btnPause');
+    const btnReset      = document.getElementById('btnReset');
+    const statusMsg     = document.getElementById('statusMsg');
+    const dots          = [0,1,2,3].map(i => document.getElementById('dot' + i));
+
+    ringProgress.style.strokeDasharray = CIRCUMFERENCE;
+
+    let isWork       = true;
+    let totalSeconds = WORK_SECONDS;
+    let remaining    = WORK_SECONDS;
+    let running      = false;
+    let intervalId   = null;
+    let sessionCount = 0;  // completed work sessions
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateRing() {
+      const progress = remaining / totalSeconds;
+      const offset   = CIRCUMFERENCE * (1 - progress);
+      ringProgress.style.strokeDashoffset = offset;
+    }
+
+    function updateUI() {
+      timeDisplay.textContent = formatTime(remaining);
+      updateRing();
+    }
+
+    function setMode(work) {
+      isWork       = work;
+      totalSeconds = work ? WORK_SECONDS : BREAK_SECONDS;
+      remaining    = totalSeconds;
+
+      if (work) {
+        document.body.classList.remove('break-mode');
+        modeLabel.textContent       = '作業セッション';
+        sessionLabel.textContent    = `第${sessionCount + 1}セッション`;
+        statusMsg.textContent       = '集中する時間です！';
+        btnStart.textContent        = 'スタート';
+      } else {
+        document.body.classList.add('break-mode');
+        modeLabel.textContent       = '休憩セッション';
+        sessionLabel.textContent    = 'ひと息つきましょう';
+        statusMsg.textContent       = 'お疲れ様！5分間休憩しましょう ☕';
+        btnStart.textContent        = 'スタート';
+      }
+
+      updateUI();
+    }
+
+    function updateDots() {
+      dots.forEach((dot, i) => {
+        dot.classList.toggle('done', i < (sessionCount % 4));
+      });
+    }
+
+    function tick() {
+      if (remaining <= 0) {
+        clearInterval(intervalId);
+        intervalId = null;
+        running    = false;
+
+        if (isWork) {
+          sessionCount++;
+          updateDots();
+          setMode(false);
+          // Auto-start break
+          startTimer();
+        } else {
+          setMode(true);
+          statusMsg.textContent = '準備ができたらスタートを押してください';
+          btnStart.disabled  = false;
+          btnPause.disabled  = true;
+        }
+        return;
+      }
+      remaining--;
+      updateUI();
+    }
+
+    function startTimer() {
+      if (running) return;
+      running = true;
+      btnStart.disabled = true;
+      btnPause.disabled = false;
+
+      if (isWork) {
+        statusMsg.textContent = '集中中…';
+      } else {
+        statusMsg.textContent = '休憩中…';
+      }
+
+      intervalId = setInterval(tick, 1000);
+    }
+
+    function pauseTimer() {
+      if (!running) return;
+      clearInterval(intervalId);
+      intervalId = null;
+      running    = false;
+      btnStart.disabled = false;
+      btnPause.disabled = true;
+      statusMsg.textContent = '一時停止中 — スタートで再開';
+    }
+
+    function resetTimer() {
+      clearInterval(intervalId);
+      intervalId   = null;
+      running      = false;
+      sessionCount = 0;
+      btnStart.disabled = false;
+      btnPause.disabled = true;
+      updateDots();
+      setMode(true);
+      statusMsg.textContent = 'スタートを押して集中しましょう';
+    }
+
+    btnStart.addEventListener('click', startTimer);
+    btnPause.addEventListener('click', pauseTimer);
+    btnReset.addEventListener('click', resetTimer);
+
+    // Initialize
+    ringProgress.style.strokeDasharray  = CIRCUMFERENCE;
+    ringProgress.style.strokeDashoffset = 0;
+    updateUI();
+  </script>
+</body>
+</html>
